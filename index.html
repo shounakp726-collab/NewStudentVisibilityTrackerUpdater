@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Fee Dashboard</title>
+  <meta name="description" content="Live student fee dashboard synced with Google Sheets." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">₹</div>
+      <div>
+        <h1 id="brandTitle">Student Fee Dashboard</h1>
+        <p id="brandSubtitle" class="muted">Loading register…</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <label class="field compact">
+        <span class="sr-only">Register</span>
+        <select id="sheetSelect" aria-label="Register (sheet tab)"></select>
+      </label>
+      <label class="field compact">
+        <span class="sr-only">Month</span>
+        <select id="monthSelect" aria-label="Month"></select>
+      </label>
+      <div class="sync" id="syncStatus" title="Sync status">
+        <span class="sync-dot" aria-hidden="true"></span>
+        <span class="sync-text">Connecting…</span>
+      </div>
+      <button class="btn icon" id="refreshBtn" title="Refresh now" aria-label="Refresh now">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+      <button class="btn icon" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+      </button>
+      <button class="btn icon" id="settingsBtn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="banner" id="setupBanner" hidden>
+    <strong>Read-only mode.</strong>
+    Data is loading straight from Google Sheets. To edit from this website (tick fees, edit or add students), connect the Apps Script web app in
+    <button class="link" id="bannerSettingsBtn">Settings</button>.
+  </div>
+
+  <main class="container">
+    <!-- KPI row -->
+    <section class="kpis" aria-label="Key figures">
+      <article class="kpi">
+        <p class="kpi-label">Students</p>
+        <p class="kpi-value" id="kpiStudents">–</p>
+        <p class="kpi-foot muted" id="kpiStudentsFoot">&nbsp;</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Expected</p>
+        <p class="kpi-value" id="kpiExpected">–</p>
+        <p class="kpi-foot muted" id="kpiExpectedFoot">&nbsp;</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Collected</p>
+        <p class="kpi-value" id="kpiCollected">–</p>
+        <p class="kpi-foot" id="kpiCollectedFoot">&nbsp;</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Outstanding</p>
+        <p class="kpi-value" id="kpiOutstanding">–</p>
+        <p class="kpi-foot" id="kpiOutstandingFoot">&nbsp;</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi-label">Collection rate</p>
+        <p class="kpi-value" id="kpiRate">–</p>
+        <div class="meter" aria-hidden="true"><span id="kpiRateBar"></span></div>
+      </article>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid-charts">
+      <article class="card">
+        <header class="card-head">
+          <div>
+            <h2>Collection by month</h2>
+            <p class="muted small">Collected vs outstanding, ₹</p>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="swatch s1"></i>Collected</span>
+            <span><i class="swatch s2"></i>Outstanding</span>
+          </div>
+        </header>
+        <div class="chart" id="chartMonths" role="img" aria-label="Collection by month"></div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <div>
+            <h2>Collection by class</h2>
+            <p class="muted small" id="chartClassSub">Selected month, ₹</p>
+          </div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="swatch s1"></i>Collected</span>
+            <span><i class="swatch s2"></i>Outstanding</span>
+          </div>
+        </header>
+        <div class="chart" id="chartClasses" role="img" aria-label="Collection by class"></div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <div>
+            <h2>Students by class day</h2>
+            <p class="muted small">Number of students</p>
+          </div>
+        </header>
+        <div class="chart" id="chartDays" role="img" aria-label="Students by class day"></div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <div>
+            <h2>Pending fees</h2>
+            <p class="muted small" id="pendingSub">Selected month</p>
+          </div>
+          <span class="pill danger" id="pendingCount">0</span>
+        </header>
+        <ol class="pending-list" id="pendingList"></ol>
+      </article>
+    </section>
+
+    <!-- Student table -->
+    <section class="card">
+      <header class="card-head wrap">
+        <div>
+          <h2>Students</h2>
+          <p class="muted small" id="tableSub">&nbsp;</p>
+        </div>
+        <div class="toolbar">
+          <input type="search" id="searchInput" placeholder="Search name, phone, note…" aria-label="Search students" />
+          <select id="classFilter" aria-label="Filter by class"><option value="">All classes</option></select>
+          <select id="dayFilter" aria-label="Filter by class day"><option value="">All days</option></select>
+          <select id="statusFilter" aria-label="Filter by payment status">
+            <option value="">All statuses</option>
+            <option value="paid">Paid (selected month)</option>
+            <option value="unpaid">Unpaid (selected month)</option>
+          </select>
+          <button class="btn ghost" id="phoneToggle" aria-pressed="false" title="Show or hide phone numbers">Show phones</button>
+          <button class="btn ghost" id="exportBtn" title="Download the filtered list as CSV">Export CSV</button>
+          <button class="btn primary" id="addBtn">+ Add student</button>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table class="table" id="studentTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <p class="empty muted" id="emptyState" hidden>No students match these filters.</p>
+    </section>
+
+    <footer class="footer muted small">
+      <span id="footerSync">&nbsp;</span>
+      <a id="sheetLink" href="#" target="_blank" rel="noopener">Open Google Sheet ↗</a>
+    </footer>
+  </main>
+
+  <!-- Student modal (add / edit) -->
+  <dialog id="studentDialog" class="dialog">
+    <form method="dialog" id="studentForm" class="dialog-body">
+      <header class="dialog-head">
+        <h2 id="studentDialogTitle">Add student</h2>
+        <button type="button" class="btn icon" data-close aria-label="Close">✕</button>
+      </header>
+      <div class="form-grid">
+        <label class="field">Student name
+          <input name="name" required maxlength="80" autocomplete="off" />
+        </label>
+        <label class="field" data-col="cls">Class / Board
+          <input name="cls" maxlength="30" list="classList" autocomplete="off" />
+          <datalist id="classList"></datalist>
+        </label>
+        <label class="field" data-col="day">Class day
+          <select name="day">
+            <option value="">—</option>
+            <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+            <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+          </select>
+        </label>
+        <label class="field" data-col="phone">Phone number
+          <input name="phone" inputmode="tel" maxlength="15" pattern="[0-9+ ]{6,15}" autocomplete="off" />
+        </label>
+        <label class="field" data-col="fee">Monthly fee (₹)
+          <input name="fee" type="number" min="0" step="50" />
+        </label>
+        <label class="field span-2" data-col="note">Note
+          <input name="note" maxlength="120" autocomplete="off" />
+        </label>
+      </div>
+      <fieldset class="months-field">
+        <legend>Fee paid for</legend>
+        <div id="monthChecks" class="month-checks"></div>
+      </fieldset>
+      <p class="form-error" id="formError" hidden></p>
+      <footer class="dialog-foot">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="saveBtn">Save to sheet</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Settings modal -->
+  <dialog id="settingsDialog" class="dialog">
+    <form method="dialog" id="settingsForm" class="dialog-body">
+      <header class="dialog-head">
+        <h2>Settings</h2>
+        <button type="button" class="btn icon" data-close aria-label="Close">✕</button>
+      </header>
+      <p class="muted small">Two-way sync needs the Apps Script web app from <code>apps-script/Code.gs</code>. See the README for the 2-minute setup.</p>
+      <label class="field">Apps Script web app URL
+        <input name="scriptUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" />
+      </label>
+      <label class="field">Admin key
+        <input name="adminKey" type="password" placeholder="Same value as ADMIN_KEY in Script Properties" autocomplete="off" />
+      </label>
+      <label class="field">Auto-refresh every
+        <select name="pollSec">
+          <option value="10">10 seconds</option>
+          <option value="20">20 seconds</option>
+          <option value="30">30 seconds</option>
+          <option value="60">1 minute</option>
+        </select>
+      </label>
+      <p class="muted small">These are saved in this browser only, never in the repository.</p>
+      <footer class="dialog-foot">
+        <button type="button" class="btn ghost" id="clearSettingsBtn">Clear</button>
+        <button type="submit" class="btn primary">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
